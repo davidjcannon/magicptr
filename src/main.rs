@@ -430,7 +430,7 @@ fn main() -> io::Result<()> {
                 let code = u16::from_ne_bytes(raw[EVENT_SIZE - 6..EVENT_SIZE - 4].try_into().unwrap());
                 let value = i32::from_ne_bytes(raw[EVENT_SIZE - 4..].try_into().unwrap());
                 if !matches!((kind, code), (EV_KEY, BTN_LEFT) | (EV_KEY, LG_HOME) | (EV_REL, REL_WHEEL)) {
-                    passed.extend(raw);
+                    if !(kind == EV_KEY && code == 28 && value == 2) { passed.extend(raw); }
                 }
                 match (kind, code) {
                     (EV_ABS, ABS_X) => (pointer.position.0, moved) = (value, true),
