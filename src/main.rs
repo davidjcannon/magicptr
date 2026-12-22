@@ -234,7 +234,7 @@ impl Pointer {
 fn pointer_devices() -> io::Result<Vec<String>> {
     Ok(fs::read_to_string("/proc/bus/input/devices")?
         .split("\n\n")
-        .filter(|block| block.contains("B: ABS=") && block.contains("mouse"))
+        .filter(|block| block.contains("B: ABS=") && (block.contains("mouse") || block.contains("LGE M-RCU - Builtin")))
         .flat_map(|block| block.split_whitespace().filter(|word| word.starts_with("event")))
         .map(|node| format!("/dev/input/{node}"))
         .collect())
