@@ -348,7 +348,7 @@ fn main() -> io::Result<()> {
     let mut active = false;
     let mut wheel_left = 0.0; // notches the wheel turned that are still to be scrolled
     let mut wheel_stepped = Instant::now();
-    let mut home_at: Option<Instant> = None; // when Home went down, while undecided between box and TV
+    let mut ok_at: Option<Instant> = None; let mut ok_long_sent = false; let mut home_at: Option<Instant> = None; // when Home went down, while undecided between box and TV
 
     let turns = Arc::new(AtomicU64::new(0));
     watch_main_loop(turns.clone());
@@ -368,7 +368,7 @@ fn main() -> io::Result<()> {
         let mut polled: Vec<libc::pollfd> = fds.iter().map(|&fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
         let timeout = if wheel_left != 0.0 {
             FRAME
-        } else if home_at.is_some() || pointer.connecting.is_some() {
+        } else if home_at.is_some() || (ok_at.is_some() && !ok_long_sent) || pointer.connecting.is_some() {
             Duration::from_millis(100)
         } else {
             Duration::from_secs(1)
@@ -391,7 +391,7 @@ fn main() -> io::Result<()> {
                 let line: Vec<u8> = luna_buf.drain(..=end).collect();
                 let now_active = app_ids(&String::from_utf8_lossy(&line)) == [app];
                 if now_active != active {
-                    active = now_active;
+                    active = now_active; ok_at = None;
                     log!("box input {} foreground", if active { "in" } else { "left" });
                     (wheel_left, home_at) = (0.0, None);
                     if !active {
@@ -429,8 +429,8 @@ fn main() -> io::Result<()> {
                 let kind = u16::from_ne_bytes(raw[EVENT_SIZE - 8..EVENT_SIZE - 6].try_into().unwrap());
                 let code = u16::from_ne_bytes(raw[EVENT_SIZE - 6..EVENT_SIZE - 4].try_into().unwrap());
                 let value = i32::from_ne_bytes(raw[EVENT_SIZE - 4..].try_into().unwrap());
-                if !matches!((kind, code), (EV_KEY, BTN_LEFT) | (EV_KEY, LG_HOME) | (EV_REL, REL_WHEEL)) {
-                    if !(kind == EV_KEY && code == 28 && value == 2) { passed.extend(raw); }
+                if active && kind == EV_KEY && code == 28 && (ok_at.is_some() || (value == 1 && pointer.ready)) { if value == 1 && ok_at.is_none() { ok_at = Some(now); ok_long_sent = false; pointer.leave(); } else if value == 0 { if !ok_long_sent { if ok_at.is_some_and(|pressed| now - pressed >= Duration::from_millis(500)) { pointer.send("longkey 23".into(), false); } else { pointer.tap_key(23); } } ok_at = None; } continue; } if !matches!((kind, code), (EV_KEY, BTN_LEFT) | (EV_KEY, LG_HOME) | (EV_REL, REL_WHEEL)) {
+                    passed.extend(raw);
                 }
                 match (kind, code) {
                     (EV_ABS, ABS_X) => (pointer.position.0, moved) = (value, true),
@@ -468,7 +468,7 @@ fn main() -> io::Result<()> {
             }
         }
 
-        if home_at.is_some_and(|pressed| now - pressed > HOME_HOLD) {
+        if ok_at.is_some_and(|pressed| now - pressed >= Duration::from_millis(500)) && !ok_long_sent { pointer.send("longkey 23".into(), false); ok_long_sent = true; } if home_at.is_some_and(|pressed| now - pressed > HOME_HOLD) {
             home_at = None;
             for value in [1, 0] {
                 feed(&slots[sink], &[event(EV_KEY, LG_HOME, value), event(0, 0, 0)].concat())?;

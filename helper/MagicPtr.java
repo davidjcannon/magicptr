@@ -70,7 +70,7 @@ public final class MagicPtr {
                 case "scroll":
                     hover(MotionEvent.ACTION_SCROLL, x, y, Float.parseFloat(word[3]));
                     break;
-                case "key":
+                case "longkey": longKey(Integer.parseInt(word[1])); break; case "key":
                     key(KeyEvent.ACTION_DOWN, Integer.parseInt(word[1]));
                     key(KeyEvent.ACTION_UP, Integer.parseInt(word[1]));
                     break;
@@ -105,7 +105,7 @@ public final class MagicPtr {
                 1, 1, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, InputDevice.SOURCE_MOUSE, 0));
     }
 
-    private static void key(int action, int code) throws Exception {
+    private static void longKey(int code) throws Exception { long now = SystemClock.uptimeMillis(); KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD); inject(down); inject(KeyEvent.changeTimeRepeat(down, now, 1, KeyEvent.FLAG_LONG_PRESS)); inject(KeyEvent.changeAction(down, KeyEvent.ACTION_UP)); } private static void key(int action, int code) throws Exception {
         long now = SystemClock.uptimeMillis();
         inject(new KeyEvent(now, now, action, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
                 InputDevice.SOURCE_KEYBOARD));
